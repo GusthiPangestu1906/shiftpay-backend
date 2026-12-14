@@ -1,40 +1,47 @@
+using PayrollApi.Data;
 using PayrollApi.Models;
 
 namespace PayrollApi.Repositories;
 
-public class EmployeeRepository
+public class EmployeeRepository(AppDbContext db)
 {
-    private readonly List<Employee> _employees =
-    [
-        new Employee
-        {
-            Id = 1,
-            RoleId = 3,
-            UserId = 2,
-            Name = "Demo Employee",
-            Email = "pegawai@payroll.local",
-            Position = "Staff",
-            HourlyRate = 25000m,
-            OvertimeRate = 37500m,
-            DailyWorkHours = 8m
-        }
-    ];
+    public List<Employee> FindAll() => db.Employees.OrderBy(e => e.Id).ToList();
 
-    public List<Employee> FindAll() => _employees;
-    public Employee? FindById(int id) => _employees.FirstOrDefault(e => e.Id == id);
-    public Employee? FindByEmail(string email) =>
-        _employees.FirstOrDefault(e => e.Email.Equals(email, StringComparison.OrdinalIgnoreCase));
+    public Employee? FindById(int id) => db.Employees.FirstOrDefault(e => e.Id == id);
+
+    public Employee? FindByEmail(string email)
+    {
+        var normalized = email.Trim().ToLowerInvariant();
+        return db.Employees.FirstOrDefault(e => e.Email.ToLower() == normalized);
+    }
 
     public Employee Create(Employee employee)
     {
-        employee.Id = _employees.Count == 0 ? 1 : _employees.Max(e => e.Id) + 1;
-        _employees.Add(employee);
+        db.Employees.Add(employee);
+        db.SaveChanges();
+        return employee;
+    }
+
+    public Employee Update(Employee employee)
+    {
+        db.Employees.Update(employee);
+        db.SaveChanges();
         return employee;
     }
 
     public bool Remove(int id)
     {
         var employee = FindById(id);
-        return employee is not null && _employees.Remove(employee);
+        if (employee is null) return false;
+
+        var linkedUsers = db.Users.Where(u => u.EmployeeId == id).ToList();
+        if (linkedUsers.Count > 0)
+        {
+            db.Users.RemoveRange(linkedUsers);
+        }
+
+        db.Employees.Remove(employee);
+        db.SaveChanges();
+        return true;
     }
 }

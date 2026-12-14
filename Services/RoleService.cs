@@ -51,6 +51,10 @@ public class RoleService(RoleRepository repo, EmployeeRepository employeeRepo)
         ValidateSalaryBand(req);
         var role = GetById(id);
 
+        var existing = repo.FindByName(req.Name);
+        if (existing is not null && existing.Id != id)
+            throw new InvalidOperationException($"Role '{req.Name}' already exists.");
+
         var validPerms = req.Permissions.Where(p => RoleRepository.AllPermissions.Contains(p)).Distinct().ToList();
         if (role.IsSystem && !validPerms.Contains("roles:manage"))
             validPerms.Add("roles:manage");
@@ -63,7 +67,7 @@ public class RoleService(RoleRepository repo, EmployeeRepository employeeRepo)
         role.MaxHourlyRate = req.MaxHourlyRate;
         role.OvertimeRate = req.OvertimeRate;
         role.DailyWorkHours = req.DailyWorkHours;
-        return role;
+        return repo.Update(role);
     }
 
     public void Delete(int id)

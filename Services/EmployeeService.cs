@@ -71,7 +71,7 @@ public class EmployeeService(EmployeeRepository repo, RoleRepository roleRepo)
         employee.HourlyRate = hourlyRate;
         employee.OvertimeRate = overtimeRate;
         employee.DailyWorkHours = dailyHours;
-        return employee;
+        return repo.Update(employee);
     }
 
     public void Delete(int id)

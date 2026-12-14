@@ -1,29 +1,39 @@
+using PayrollApi.Data;
 using PayrollApi.Models;
 
 namespace PayrollApi.Repositories;
 
-public class FinanceRepository
+public class FinanceRepository(AppDbContext db)
 {
-    private readonly List<FinanceTarget> _targets = [];
-    private readonly List<FinanceTransaction> _transactions = [];
+    public List<FinanceTarget> FindAllTargets() =>
+        db.FinanceTargets.OrderByDescending(t => t.Id).ToList();
 
-    public List<FinanceTarget> FindTargetsByUser(int userId) =>
-        _targets.Where(t => t.UserId == userId).ToList();
+    public FinanceTarget? FindTargetById(int id) =>
+        db.FinanceTargets.FirstOrDefault(t => t.Id == id);
 
     public FinanceTarget CreateTarget(FinanceTarget target)
     {
-        target.Id = _targets.Count + 1;
-        _targets.Add(target);
+        db.FinanceTargets.Add(target);
+        db.SaveChanges();
         return target;
     }
 
-    public List<FinanceTransaction> FindTransactionsByUser(int userId) =>
-        _transactions.Where(tx => tx.UserId == userId).ToList();
+    public bool RemoveTarget(int id)
+    {
+        var target = FindTargetById(id);
+        if (target is null) return false;
+        db.FinanceTargets.Remove(target);
+        db.SaveChanges();
+        return true;
+    }
+
+    public List<FinanceTransaction> FindAllTransactions() =>
+        db.FinanceTransactions.OrderByDescending(tx => tx.Id).ToList();
 
     public FinanceTransaction CreateTransaction(FinanceTransaction tx)
     {
-        tx.Id = _transactions.Count + 1;
-        _transactions.Add(tx);
+        db.FinanceTransactions.Add(tx);
+        db.SaveChanges();
         return tx;
     }
 }

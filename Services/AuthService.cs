@@ -43,6 +43,7 @@ public class AuthService(
         });
 
         employee.UserId = user.Id;
+        employeeRepo.Update(employee);
 
         return new
         {
@@ -61,6 +62,7 @@ public class AuthService(
             throw new UnauthorizedAccessException("Invalid 6-digit Authenticator code. Please check your app and try again.");
 
         user.IsTotpEnabled = true;
+        repo.Update(user);
         return IssueAuthResponse(user);
     }
 
@@ -70,6 +72,7 @@ public class AuthService(
         if (string.IsNullOrEmpty(user.TotpSecret))
         {
             user.TotpSecret = totpService.GenerateSecret();
+            repo.Update(user);
         }
         return new
         {

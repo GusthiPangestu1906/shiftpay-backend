@@ -4,9 +4,40 @@ using PayrollApi.Repositories;
 
 namespace PayrollApi.Services;
 
-public class PayrollService(PayrollRepository repo, FinanceService financeService)
+public class PayrollService(
+    PayrollRepository repo,
+    AttendanceRepository attendanceRepo,
+    DailyTaskRepository taskRepo,
+    FinanceService financeService)
 {
     public List<PayrollRecord> List() => repo.FindAll();
+
+    public List<PayrollRecord> ListByEmployee(int employeeId) => repo.FindByEmployee(employeeId);
+
+    public object GetWorkSummary(int employeeId, string? periodStart, string? periodEnd)
+    {
+        var logs = attendanceRepo.Query(employeeId, periodStart, periodEnd);
+        var completed = logs.Where(l => l.ClockOut is not null).ToList();
+        var openShifts = logs.Count(l => l.ClockOut is null);
+        var regularHours = Math.Round(completed.Sum(l => l.RegularHours), 2);
+        var overtimeHours = Math.Round(completed.Sum(l => l.OvertimeHours), 2);
+
+        var tasks = taskRepo.Query(employeeId, periodStart, periodEnd);
+        var completedTasks = tasks.Count(t => t.Status == "Done");
+
+        return new
+        {
+            employeeId,
+            periodStart = periodStart ?? string.Empty,
+            periodEnd = periodEnd ?? string.Empty,
+            completedShifts = completed.Count,
+            openShifts,
+            regularHours,
+            overtimeHours,
+            totalTasks = tasks.Count,
+            completedTasks
+        };
+    }
 
     public PayrollRecord Calculate(CalculatePayrollRequest req)
     {
@@ -35,6 +66,7 @@ public class PayrollService(PayrollRepository repo, FinanceService financeServic
 
         payroll.Status = "Paid";
         payroll.PaidAt = DateTime.UtcNow;
+        repo.Update(payroll);
 
         financeService.CreateTransaction(userId, new CreateTransactionRequest(
             Type: "expense",

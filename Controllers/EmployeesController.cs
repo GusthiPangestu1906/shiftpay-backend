@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PayrollApi.DTOs;
@@ -10,12 +11,24 @@ namespace PayrollApi.Controllers;
 [Route("api/employees")]
 public class EmployeesController(EmployeeService service) : ControllerBase
 {
+    private bool CanViewDirectory =>
+        User.HasClaim("permission", "employees:manage") ||
+        User.HasClaim("permission", "payroll:calculate");
+
+    private int CurrentEmployeeId => int.Parse(User.FindFirstValue("employeeId") ?? "0");
+
     [HttpGet]
-    public IActionResult List() => Ok(service.List());
+    public IActionResult List()
+    {
+        if (CanViewDirectory) return Ok(service.List());
+        if (CurrentEmployeeId <= 0) return Ok(Array.Empty<object>());
+        return Ok(service.List().Where(e => e.Id == CurrentEmployeeId).ToList());
+    }
 
     [HttpGet("{id:int}")]
     public IActionResult GetById(int id)
     {
+        if (!CanViewDirectory && id != CurrentEmployeeId) return Forbid();
         try { return Ok(service.GetById(id)); }
         catch (KeyNotFoundException ex) { return NotFound(new { message = ex.Message }); }
     }

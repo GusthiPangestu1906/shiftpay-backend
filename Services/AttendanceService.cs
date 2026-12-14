@@ -29,7 +29,7 @@ public class AttendanceService(AttendanceRepository repo)
         log.ClockOut = now;
         log.RegularHours = Math.Round(Math.Min(totalHours, req.StandardHours), 2);
         log.OvertimeHours = Math.Round(Math.Max(0m, totalHours - req.StandardHours), 2);
-        return log;
+        return repo.Update(log);
     }
 
     public List<WorkLog> List(int? employeeId, string? startDate, string? endDate) =>
