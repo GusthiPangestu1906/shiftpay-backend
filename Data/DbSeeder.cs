@@ -18,8 +18,14 @@ public static class DbSeeder
                 "ProjectName" text NOT NULL,
                 "Title" text NOT NULL,
                 "Status" text NOT NULL,
+                "CreatedByUserId" integer NOT NULL DEFAULT 0,
+                "CreatedByName" text NOT NULL DEFAULT '',
+                "CreatedByRole" text NOT NULL DEFAULT '',
                 "CreatedAt" timestamp with time zone NOT NULL
             );
+            ALTER TABLE "DailyTasks" ADD COLUMN IF NOT EXISTS "CreatedByUserId" integer NOT NULL DEFAULT 0;
+            ALTER TABLE "DailyTasks" ADD COLUMN IF NOT EXISTS "CreatedByName" text NOT NULL DEFAULT '';
+            ALTER TABLE "DailyTasks" ADD COLUMN IF NOT EXISTS "CreatedByRole" text NOT NULL DEFAULT '';
             CREATE INDEX IF NOT EXISTS "IX_DailyTasks_EmployeeId_Date" ON "DailyTasks" ("EmployeeId", "Date");
             """);
 

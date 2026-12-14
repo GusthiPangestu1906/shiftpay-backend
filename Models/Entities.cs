@@ -102,5 +102,8 @@ public class DailyTask
     public string ProjectName { get; set; } = string.Empty;
     public string Title { get; set; } = string.Empty;
     public string Status { get; set; } = "Todo";
+    public int CreatedByUserId { get; set; }
+    public string CreatedByName { get; set; } = string.Empty;
+    public string CreatedByRole { get; set; } = string.Empty;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
