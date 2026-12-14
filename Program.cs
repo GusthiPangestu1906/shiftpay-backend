@@ -43,10 +43,13 @@ builder.Services.AddSingleton<AttendanceRepository>();
 builder.Services.AddSingleton<PayrollRepository>();
 builder.Services.AddSingleton<FinanceRepository>();
 
+builder.Services.AddSingleton<TotpService>();
 builder.Services.AddSingleton<RoleService>();
 builder.Services.AddSingleton(sp => new AuthService(
     sp.GetRequiredService<UserRepository>(),
     sp.GetRequiredService<RoleRepository>(),
+    sp.GetRequiredService<EmployeeRepository>(),
+    sp.GetRequiredService<TotpService>(),
     jwtSecret));
 builder.Services.AddSingleton<EmployeeService>();
 builder.Services.AddSingleton<AttendanceService>();
