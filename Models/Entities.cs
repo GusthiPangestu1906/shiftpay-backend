@@ -18,18 +18,23 @@ public class RoleDefinition
 public class User
 {
     public int Id { get; set; }
+    public int? EmployeeId { get; set; }
     public string Name { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;
     public string PasswordHash { get; set; } = string.Empty;
     public int RoleId { get; set; }
     public string Role { get; set; } = "Staff";
+    public string? TotpSecret { get; set; }
+    public bool IsTotpEnabled { get; set; }
 }
 
 public class Employee
 {
     public int Id { get; set; }
     public int RoleId { get; set; }
+    public int? UserId { get; set; }
     public string Name { get; set; } = string.Empty;
+    public string Email { get; set; } = string.Empty;
     public string Position { get; set; } = string.Empty;
     public decimal HourlyRate { get; set; }
     public decimal OvertimeRate { get; set; }

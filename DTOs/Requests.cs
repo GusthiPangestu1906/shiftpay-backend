@@ -1,7 +1,8 @@
 namespace PayrollApi.DTOs;
 
-public record RegisterRequest(string Name, string Email, string Password, int? RoleId = null);
-public record LoginRequest(string Email, string Password);
+public record RegisterRequest(string Email, string Password);
+public record VerifyTotpSetupRequest(string Email, string Code);
+public record LoginRequest(string Email, string Password, string? TotpCode = null);
 
 public record RoleRequest(
     string Name,
@@ -16,6 +17,7 @@ public record RoleRequest(
 public record EmployeeRequest(
     int RoleId,
     string Name,
+    string Email,
     string? Position = null,
     decimal? HourlyRate = null,
     decimal? OvertimeRate = null,
