@@ -4,26 +4,37 @@ using PayrollApi.Repositories;
 
 namespace PayrollApi.Services;
 
-public class FinanceService(FinanceRepository repo)
+public class FinanceService(FinanceRepository repo, PayrollRepository payrollRepo)
 {
-    public List<FinanceTarget> ListTargets(int userId) => repo.FindTargetsByUser(userId);
+    public List<FinanceTarget> ListTargets() => repo.FindAllTargets();
 
     public FinanceTarget CreateTarget(int userId, CreateTargetRequest req)
     {
+        if (string.IsNullOrWhiteSpace(req.Title))
+            throw new ArgumentException("Budget title is required.");
+        if (req.Amount <= 0)
+            throw new ArgumentException("Budget amount must be greater than zero.");
+
         var today = DateTime.UtcNow.ToString("yyyy-MM-dd");
         return repo.CreateTarget(new FinanceTarget
         {
             UserId = userId,
-            Title = req.Title,
-            Type = req.Type,
+            Title = req.Title.Trim(),
+            Type = string.IsNullOrWhiteSpace(req.Type) ? "payroll-budget" : req.Type.Trim(),
             Amount = req.Amount,
-            StartDate = req.StartDate ?? today,
-            EndDate = req.EndDate ?? today,
-            Description = req.Description
+            StartDate = string.IsNullOrWhiteSpace(req.StartDate) ? today[..8] + "01" : req.StartDate,
+            EndDate = string.IsNullOrWhiteSpace(req.EndDate) ? today : req.EndDate,
+            Description = req.Description.Trim()
         });
     }
 
-    public List<FinanceTransaction> ListTransactions(int userId) => repo.FindTransactionsByUser(userId);
+    public void DeleteTarget(int id)
+    {
+        if (!repo.RemoveTarget(id))
+            throw new KeyNotFoundException("Budget target not found.");
+    }
+
+    public List<FinanceTransaction> ListTransactions() => repo.FindAllTransactions();
 
     public FinanceTransaction CreateTransaction(int userId, CreateTransactionRequest req) =>
         repo.CreateTransaction(new FinanceTransaction
@@ -36,12 +47,39 @@ public class FinanceService(FinanceRepository repo)
             Description = req.Description
         });
 
-    public object GetStats(int userId)
+    public object GetStats()
     {
-        var tx = repo.FindTransactionsByUser(userId);
+        var tx = repo.FindAllTransactions();
         var totalIncome = tx.Where(t => t.Type == "income").Sum(t => t.Amount);
         var totalExpense = tx.Where(t => t.Type == "expense").Sum(t => t.Amount);
         var payrollExpense = tx.Where(t => t.Type == "expense" && t.Category == "Payroll").Sum(t => t.Amount);
-        return new { totalIncome, totalExpense, payrollExpense, balance = totalIncome - totalExpense };
+
+        var payrolls = payrollRepo.FindAll();
+        var totalDraftPayroll = payrolls.Where(p => p.Status == "Draft").Sum(p => p.NetSalary);
+        var totalPaidPayroll = payrolls.Where(p => p.Status == "Paid").Sum(p => p.NetSalary);
+        var committedPayroll = totalDraftPayroll + totalPaidPayroll;
+
+        var activeTarget = repo.FindAllTargets().FirstOrDefault();
+        var activeBudgetAmount = activeTarget?.Amount ?? 0m;
+        var activeBudgetTitle = activeTarget?.Title ?? string.Empty;
+        var budgetRemaining = activeBudgetAmount > 0 ? activeBudgetAmount - committedPayroll : 0m;
+        var budgetUsedPercent = activeBudgetAmount > 0
+            ? Math.Round((committedPayroll / activeBudgetAmount) * 100m, 1)
+            : 0m;
+
+        return new
+        {
+            totalIncome,
+            totalExpense,
+            payrollExpense,
+            balance = totalIncome - totalExpense,
+            totalDraftPayroll,
+            totalPaidPayroll,
+            committedPayroll,
+            activeBudgetAmount,
+            activeBudgetTitle,
+            budgetRemaining,
+            budgetUsedPercent
+        };
     }
 }

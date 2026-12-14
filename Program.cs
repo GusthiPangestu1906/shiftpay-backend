@@ -1,6 +1,8 @@
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using PayrollApi.Data;
 using PayrollApi.Repositories;
 using PayrollApi.Services;
 
@@ -11,6 +13,14 @@ if (jwtSecret.Length < 32)
 {
     jwtSecret = jwtSecret.PadRight(32, '_');
 }
+
+var connectionString =
+    builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? Environment.GetEnvironmentVariable("DATABASE_URL")
+    ?? "Host=localhost;Port=5432;Database=shiftpay;Username=shiftpay;Password=shiftpay_secret";
+
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseNpgsql(connectionString));
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
@@ -35,28 +45,47 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
     });
 
-// Dependency Injection (Repositories & Services)
-builder.Services.AddSingleton<RoleRepository>();
-builder.Services.AddSingleton<UserRepository>();
-builder.Services.AddSingleton<EmployeeRepository>();
-builder.Services.AddSingleton<AttendanceRepository>();
-builder.Services.AddSingleton<PayrollRepository>();
-builder.Services.AddSingleton<FinanceRepository>();
+// Dependency Injection (PostgreSQL Repositories & Services)
+builder.Services.AddScoped<RoleRepository>();
+builder.Services.AddScoped<UserRepository>();
+builder.Services.AddScoped<EmployeeRepository>();
+builder.Services.AddScoped<AttendanceRepository>();
+builder.Services.AddScoped<PayrollRepository>();
+builder.Services.AddScoped<FinanceRepository>();
+builder.Services.AddScoped<DailyTaskRepository>();
 
 builder.Services.AddSingleton<TotpService>();
-builder.Services.AddSingleton<RoleService>();
-builder.Services.AddSingleton(sp => new AuthService(
+builder.Services.AddScoped<RoleService>();
+builder.Services.AddScoped(sp => new AuthService(
     sp.GetRequiredService<UserRepository>(),
     sp.GetRequiredService<RoleRepository>(),
     sp.GetRequiredService<EmployeeRepository>(),
     sp.GetRequiredService<TotpService>(),
     jwtSecret));
-builder.Services.AddSingleton<EmployeeService>();
-builder.Services.AddSingleton<AttendanceService>();
-builder.Services.AddSingleton<FinanceService>();
-builder.Services.AddSingleton<PayrollService>();
+builder.Services.AddScoped<EmployeeService>();
+builder.Services.AddScoped<AttendanceService>();
+builder.Services.AddScoped<FinanceService>();
+builder.Services.AddScoped<PayrollService>();
+builder.Services.AddScoped<DailyTaskService>();
 
 var app = builder.Build();
+
+// Ensure PostgreSQL schema & initial seed data exist on startup
+for (var attempt = 1; attempt <= 5; attempt++)
+{
+    try
+    {
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        DbSeeder.Initialize(db);
+        break;
+    }
+    catch (Exception ex) when (attempt < 5)
+    {
+        Console.WriteLine($"[DbSeeder] Waiting for PostgreSQL (attempt {attempt}/5): {ex.Message}");
+        Thread.Sleep(2000);
+    }
+}
 
 app.UseCors();
 app.UseSwagger();
@@ -70,10 +99,16 @@ app.MapGet("/", () => Results.Ok(new
     service = "payroll-backend-aspnet8",
     status = "ok",
     swagger = "/swagger",
-    endpoints = new[] { "/health", "/api/auth", "/api/roles", "/api/employees", "/api/attendance", "/api/payroll", "/api/finance" }
+    endpoints = new[] { "/health", "/api/auth", "/api/roles", "/api/employees", "/api/attendance", "/api/tasks", "/api/payroll", "/api/finance" }
 }));
 
-app.MapGet("/health", () => Results.Ok(new { status = "ok", service = "be", runtime = "ASP.NET Core 8" }));
+app.MapGet("/health", (AppDbContext db) => Results.Ok(new
+{
+    status = "ok",
+    service = "be",
+    runtime = "ASP.NET Core 8",
+    database = db.Database.CanConnect() ? "postgresql" : "disconnected"
+}));
 
 app.MapControllers();
 

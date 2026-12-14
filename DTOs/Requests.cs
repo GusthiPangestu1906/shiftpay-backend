@@ -39,3 +39,21 @@ public record CalculatePayrollRequest(
 
 public record CreateTargetRequest(string Title, string Type = "expense", decimal Amount = 0m, string? StartDate = null, string? EndDate = null, string Description = "");
 public record CreateTransactionRequest(string Type, string Category, decimal Amount, string? Date = null, string Description = "");
+
+public record CreateDailyTaskRequest(
+    int EmployeeId,
+    string ProjectName,
+    string Title,
+    string? Date = null,
+    string? Status = null);
+
+public record CreateBulkDailyTasksRequest(
+    int EmployeeId,
+    string ProjectName,
+    List<string> Titles,
+    string? Date = null);
+
+public record UpdateDailyTaskRequest(
+    string? ProjectName = null,
+    string? Title = null,
+    string? Status = null);

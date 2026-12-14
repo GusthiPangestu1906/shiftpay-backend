@@ -1,24 +1,33 @@
+using PayrollApi.Data;
 using PayrollApi.Models;
 
 namespace PayrollApi.Repositories;
 
-public class AttendanceRepository
+public class AttendanceRepository(AppDbContext db)
 {
-    private readonly List<WorkLog> _logs = [];
-
     public WorkLog? FindOpenByEmployee(int employeeId) =>
-        _logs.FirstOrDefault(l => l.EmployeeId == employeeId && l.ClockOut is null);
+        db.WorkLogs.FirstOrDefault(l => l.EmployeeId == employeeId && l.ClockOut == null);
 
     public WorkLog Create(WorkLog log)
     {
-        log.Id = _logs.Count + 1;
-        _logs.Add(log);
+        db.WorkLogs.Add(log);
+        db.SaveChanges();
+        return log;
+    }
+
+    public WorkLog Update(WorkLog log)
+    {
+        db.WorkLogs.Update(log);
+        db.SaveChanges();
         return log;
     }
 
     public List<WorkLog> Query(int? employeeId, string? startDate, string? endDate) =>
-        _logs.Where(l =>
-            (employeeId is null || l.EmployeeId == employeeId) &&
-            (string.IsNullOrEmpty(startDate) || string.CompareOrdinal(l.Date, startDate) >= 0) &&
-            (string.IsNullOrEmpty(endDate) || string.CompareOrdinal(l.Date, endDate) <= 0)).ToList();
+        db.WorkLogs
+            .Where(l =>
+                (employeeId == null || l.EmployeeId == employeeId) &&
+                (string.IsNullOrEmpty(startDate) || string.Compare(l.Date, startDate) >= 0) &&
+                (string.IsNullOrEmpty(endDate) || string.Compare(l.Date, endDate) <= 0))
+            .OrderByDescending(l => l.Id)
+            .ToList();
 }

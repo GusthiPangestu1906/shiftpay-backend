@@ -93,3 +93,14 @@ public class FinanceTransaction
     public string Description { get; set; } = string.Empty;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
+
+public class DailyTask
+{
+    public int Id { get; set; }
+    public int EmployeeId { get; set; }
+    public string Date { get; set; } = string.Empty;
+    public string ProjectName { get; set; } = string.Empty;
+    public string Title { get; set; } = string.Empty;
+    public string Status { get; set; } = "Todo";
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
