@@ -11,6 +11,7 @@ public class RoleDefinition
     public decimal MaxHourlyRate { get; set; }
     public decimal OvertimeRate { get; set; }
     public decimal DailyWorkHours { get; set; } = 8m;
+    public int? DefaultScheduleId { get; set; }
     public bool IsSystem { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
@@ -39,7 +40,22 @@ public class Employee
     public decimal HourlyRate { get; set; }
     public decimal OvertimeRate { get; set; }
     public decimal DailyWorkHours { get; set; } = 8m;
+    public int? CustomScheduleId { get; set; }
     public bool Active { get; set; } = true;
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
+public class WorkSchedule
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string WorkStartTime { get; set; } = "09:00";
+    public string WorkEndTime { get; set; } = "17:00";
+    public decimal DailyWorkHours { get; set; } = 8m;
+    public int BreakMinutes { get; set; } = 60;
+    public int GracePeriodMinutes { get; set; } = 15;
+    public string WorkDays { get; set; } = "Mon,Tue,Wed,Thu,Fri";
+    public bool IsFlexible { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
 
@@ -52,6 +68,28 @@ public class WorkLog
     public DateTime? ClockOut { get; set; }
     public decimal RegularHours { get; set; }
     public decimal OvertimeHours { get; set; }
+    public string ScheduleName { get; set; } = string.Empty;
+    public bool IsLate { get; set; }
+    public int LateMinutes { get; set; }
+    public bool IsCorrected { get; set; }
+    public string CorrectionReason { get; set; } = string.Empty;
+    public int? CorrectedByUserId { get; set; }
+}
+
+public class AttendanceCorrection
+{
+    public int Id { get; set; }
+    public int EmployeeId { get; set; }
+    public int? WorkLogId { get; set; }
+    public string Date { get; set; } = string.Empty;
+    public string CorrectionType { get; set; } = "Missed Clock-Out";
+    public DateTime? RequestedClockIn { get; set; }
+    public DateTime? RequestedClockOut { get; set; }
+    public string Reason { get; set; } = string.Empty;
+    public string Status { get; set; } = "Pending";
+    public int? ReviewedByUserId { get; set; }
+    public string ReviewNote { get; set; } = string.Empty;
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
 
 public class PayrollRecord

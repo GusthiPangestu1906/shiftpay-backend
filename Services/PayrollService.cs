@@ -14,7 +14,7 @@ public class PayrollService(
 
     public List<PayrollRecord> ListByEmployee(int employeeId) => repo.FindByEmployee(employeeId);
 
-    public object GetWorkSummary(int employeeId, string? periodStart, string? periodEnd)
+    public WorkSummaryDto GetWorkSummary(int employeeId, string? periodStart, string? periodEnd)
     {
         var logs = attendanceRepo.Query(employeeId, periodStart, periodEnd);
         var completed = logs.Where(l => l.ClockOut is not null).ToList();
@@ -23,24 +23,27 @@ public class PayrollService(
         var overtimeHours = Math.Round(completed.Sum(l => l.OvertimeHours), 2);
 
         var tasks = taskRepo.Query(employeeId, periodStart, periodEnd);
-        var completedTasks = tasks.Count(t => t.Status == "Done");
+        var completedTasks = tasks.Count(t => t.Status == TaskStatuses.Done);
 
-        return new
-        {
-            employeeId,
-            periodStart = periodStart ?? string.Empty,
-            periodEnd = periodEnd ?? string.Empty,
-            completedShifts = completed.Count,
-            openShifts,
-            regularHours,
-            overtimeHours,
-            totalTasks = tasks.Count,
-            completedTasks
-        };
+        return new WorkSummaryDto(
+            EmployeeId: employeeId,
+            PeriodStart: periodStart ?? string.Empty,
+            PeriodEnd: periodEnd ?? string.Empty,
+            CompletedShifts: completed.Count,
+            OpenShifts: openShifts,
+            RegularHours: regularHours,
+            OvertimeHours: overtimeHours,
+            TotalTasks: tasks.Count,
+            CompletedTasks: completedTasks);
     }
 
     public PayrollRecord Calculate(CalculatePayrollRequest req)
     {
+        if (req.EmployeeId <= 0)
+            throw new ArgumentException("Valid employeeId is required.");
+        if (req.RegularHours < 0 || req.OvertimeHours < 0 || req.HourlyRate < 0 || req.OvertimeRate < 0 || req.Deductions < 0)
+            throw new ArgumentException("Payroll hours, rates, and deductions cannot be negative.");
+
         var regularPay = req.RegularHours * req.HourlyRate;
         var overtimePay = req.OvertimeHours * req.OvertimeRate;
         var netSalary = Math.Max(0m, regularPay + overtimePay - req.Deductions);
@@ -61,15 +64,15 @@ public class PayrollService(
     public PayrollRecord MarkAsPaid(int id, int userId)
     {
         var payroll = repo.FindById(id) ?? throw new KeyNotFoundException("Payroll record not found.");
-        if (payroll.Status == "Paid")
+        if (payroll.Status == PayrollStatuses.Paid)
             throw new InvalidOperationException("Payroll already paid.");
 
-        payroll.Status = "Paid";
+        payroll.Status = PayrollStatuses.Paid;
         payroll.PaidAt = DateTime.UtcNow;
         repo.Update(payroll);
 
         financeService.CreateTransaction(userId, new CreateTransactionRequest(
-            Type: "expense",
+            Type: FinanceTypes.Expense,
             Category: "Payroll",
             Amount: payroll.NetSalary,
             Date: payroll.PaidAt.Value.ToString("yyyy-MM-dd"),

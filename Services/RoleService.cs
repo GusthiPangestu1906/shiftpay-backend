@@ -42,6 +42,7 @@ public class RoleService(RoleRepository repo, EmployeeRepository employeeRepo)
             MaxHourlyRate = req.MaxHourlyRate,
             OvertimeRate = req.OvertimeRate,
             DailyWorkHours = req.DailyWorkHours,
+            DefaultScheduleId = req.DefaultScheduleId,
             IsSystem = false
         });
     }
@@ -67,6 +68,7 @@ public class RoleService(RoleRepository repo, EmployeeRepository employeeRepo)
         role.MaxHourlyRate = req.MaxHourlyRate;
         role.OvertimeRate = req.OvertimeRate;
         role.DailyWorkHours = req.DailyWorkHours;
+        role.DefaultScheduleId = req.DefaultScheduleId;
         return repo.Update(role);
     }
 
