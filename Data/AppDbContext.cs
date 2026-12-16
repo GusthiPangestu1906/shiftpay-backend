@@ -8,7 +8,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<RoleDefinition> Roles => Set<RoleDefinition>();
     public DbSet<User> Users => Set<User>();
     public DbSet<Employee> Employees => Set<Employee>();
+    public DbSet<WorkSchedule> WorkSchedules => Set<WorkSchedule>();
     public DbSet<WorkLog> WorkLogs => Set<WorkLog>();
+    public DbSet<AttendanceCorrection> AttendanceCorrections => Set<AttendanceCorrection>();
     public DbSet<PayrollRecord> PayrollRecords => Set<PayrollRecord>();
     public DbSet<FinanceTarget> FinanceTargets => Set<FinanceTarget>();
     public DbSet<FinanceTransaction> FinanceTransactions => Set<FinanceTransaction>();
@@ -39,10 +41,21 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.Property(e => e.DailyWorkHours).HasPrecision(5, 2);
         });
 
+        modelBuilder.Entity<WorkSchedule>(entity =>
+        {
+            entity.HasIndex(s => s.Name).IsUnique();
+            entity.Property(s => s.DailyWorkHours).HasPrecision(5, 2);
+        });
+
         modelBuilder.Entity<WorkLog>(entity =>
         {
             entity.Property(w => w.RegularHours).HasPrecision(8, 2);
             entity.Property(w => w.OvertimeHours).HasPrecision(8, 2);
+        });
+
+        modelBuilder.Entity<AttendanceCorrection>(entity =>
+        {
+            entity.HasIndex(c => new { c.EmployeeId, c.Date });
         });
 
         modelBuilder.Entity<PayrollRecord>(entity =>

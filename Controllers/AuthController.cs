@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PayrollApi.DTOs;
+using PayrollApi.Extensions;
 using PayrollApi.Services;
 
 namespace PayrollApi.Controllers;
@@ -28,8 +29,8 @@ public class AuthController(AuthService service) : ControllerBase
     {
         try
         {
-            dynamic res = service.VerifyTotpSetup(req);
-            return Ok(new { success = true, token = res.token, user = res.user });
+            var res = service.VerifyTotpSetup(req);
+            return Ok(new { success = true, token = res.Token, user = res.User });
         }
         catch (KeyNotFoundException ex) { return NotFound(new { success = false, message = ex.Message }); }
         catch (UnauthorizedAccessException ex) { return Unauthorized(new { success = false, message = ex.Message }); }
@@ -39,7 +40,7 @@ public class AuthController(AuthService service) : ControllerBase
     [HttpGet("totp/setup")]
     public IActionResult SetupTotp()
     {
-        var userId = int.Parse(User.FindFirstValue("id") ?? "0");
+        var userId = User.GetUserId();
         return Ok(new { success = true, data = service.SetupTotpForLoggedInUser(userId) });
     }
 
@@ -48,12 +49,12 @@ public class AuthController(AuthService service) : ControllerBase
     {
         try
         {
-            dynamic result = service.Login(req);
-            if ((bool)result.requiresTotp)
+            var result = service.Login(req);
+            if (result.RequiresTotp)
             {
-                return Ok(new { success = true, requiresTotp = true, email = result.email });
+                return Ok(new { success = true, requiresTotp = true, email = result.Email });
             }
-            return Ok(new { success = true, requiresTotp = false, token = result.token, user = result.user });
+            return Ok(new { success = true, requiresTotp = false, token = result.Token, user = result.User });
         }
         catch (UnauthorizedAccessException ex)
         {
@@ -65,18 +66,16 @@ public class AuthController(AuthService service) : ControllerBase
     [HttpGet("me")]
     public IActionResult Me()
     {
-        var empIdRaw = int.Parse(User.FindFirstValue("employeeId") ?? "0");
-        var user = new
-        {
-            id = int.Parse(User.FindFirstValue("id") ?? "0"),
-            employeeId = empIdRaw > 0 ? empIdRaw : (int?)null,
-            name = User.FindFirstValue("name") ?? "",
-            email = User.FindFirstValue(ClaimTypes.Email) ?? "",
-            roleId = int.Parse(User.FindFirstValue("roleId") ?? "0"),
-            role = User.FindFirstValue(ClaimTypes.Role) ?? "",
-            isTotpEnabled = User.FindFirstValue("isTotpEnabled") == "true",
-            permissions = User.FindAll("permission").Select(c => c.Value).ToList()
-        };
+        var empIdRaw = User.GetEmployeeId();
+        var user = new UserSummaryDto(
+            Id: User.GetUserId(),
+            EmployeeId: empIdRaw > 0 ? empIdRaw : null,
+            Name: User.FindFirstValue("name") ?? string.Empty,
+            Email: User.FindFirstValue(ClaimTypes.Email) ?? string.Empty,
+            RoleId: User.GetRoleId(),
+            Role: User.FindFirstValue(ClaimTypes.Role) ?? string.Empty,
+            IsTotpEnabled: User.FindFirstValue("isTotpEnabled") == "true",
+            Permissions: User.FindAll("permission").Select(c => c.Value).ToList());
         return Ok(new { success = true, user });
     }
 }

@@ -50,7 +50,8 @@ public class EmployeeService(EmployeeRepository repo, RoleRepository roleRepo)
             Position = string.IsNullOrWhiteSpace(req.Position) ? role.Name : req.Position.Trim(),
             HourlyRate = hourlyRate,
             OvertimeRate = overtimeRate,
-            DailyWorkHours = dailyHours
+            DailyWorkHours = dailyHours,
+            CustomScheduleId = req.CustomScheduleId
         });
     }
 
@@ -71,6 +72,7 @@ public class EmployeeService(EmployeeRepository repo, RoleRepository roleRepo)
         employee.HourlyRate = hourlyRate;
         employee.OvertimeRate = overtimeRate;
         employee.DailyWorkHours = dailyHours;
+        employee.CustomScheduleId = req.CustomScheduleId;
         return repo.Update(employee);
     }
 

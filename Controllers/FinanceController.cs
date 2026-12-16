@@ -1,7 +1,8 @@
-using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PayrollApi.DTOs;
+using PayrollApi.Extensions;
+using PayrollApi.Models;
 using PayrollApi.Services;
 
 namespace PayrollApi.Controllers;
@@ -11,8 +12,7 @@ namespace PayrollApi.Controllers;
 [Route("api/finance")]
 public class FinanceController(FinanceService service) : ControllerBase
 {
-    private int CurrentUserId => int.Parse(User.FindFirstValue("id") ?? "0");
-    private bool CanManageFinance => User.HasClaim("permission", "finance:manage");
+    private bool CanManageFinance => User.HasPermission(PermissionKeys.FinanceManage);
 
     [HttpGet("targets")]
     public IActionResult ListTargets() => CanManageFinance ? Ok(service.ListTargets()) : Forbid();
@@ -21,7 +21,7 @@ public class FinanceController(FinanceService service) : ControllerBase
     public IActionResult CreateTarget([FromBody] CreateTargetRequest req)
     {
         if (!CanManageFinance) return Forbid();
-        try { return Created("", service.CreateTarget(CurrentUserId, req)); }
+        try { return Created("", service.CreateTarget(User.GetUserId(), req)); }
         catch (ArgumentException ex) { return BadRequest(new { message = ex.Message }); }
     }
 
@@ -40,7 +40,7 @@ public class FinanceController(FinanceService service) : ControllerBase
     public IActionResult CreateTransaction([FromBody] CreateTransactionRequest req)
     {
         if (!CanManageFinance) return Forbid();
-        return Created("", service.CreateTransaction(CurrentUserId, req));
+        return Created("", service.CreateTransaction(User.GetUserId(), req));
     }
 
     [HttpGet("stats")]

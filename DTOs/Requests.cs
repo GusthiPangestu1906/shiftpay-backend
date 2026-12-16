@@ -12,7 +12,8 @@ public record RoleRequest(
     decimal DefaultHourlyRate,
     decimal MaxHourlyRate,
     decimal OvertimeRate,
-    decimal DailyWorkHours = 8m);
+    decimal DailyWorkHours = 8m,
+    int? DefaultScheduleId = null);
 
 public record EmployeeRequest(
     int RoleId,
@@ -21,10 +22,31 @@ public record EmployeeRequest(
     string? Position = null,
     decimal? HourlyRate = null,
     decimal? OvertimeRate = null,
-    decimal? DailyWorkHours = null);
+    decimal? DailyWorkHours = null,
+    int? CustomScheduleId = null);
 
-public record ClockInRequest(int EmployeeId, string? Date);
-public record ClockOutRequest(int EmployeeId, decimal StandardHours = 8m);
+public record WorkScheduleRequest(
+    string Name,
+    string WorkStartTime,
+    string WorkEndTime,
+    decimal DailyWorkHours = 8m,
+    int BreakMinutes = 60,
+    int GracePeriodMinutes = 15,
+    string WorkDays = "Mon,Tue,Wed,Thu,Fri",
+    bool IsFlexible = false);
+
+public record ClockInRequest(int EmployeeId = 0, string? Date = null);
+public record ClockOutRequest(int EmployeeId = 0, decimal StandardHours = 8m);
+
+public record CreateAttendanceCorrectionRequest(
+    string Date,
+    string CorrectionType,
+    string? RequestedClockInTime,
+    string? RequestedClockOutTime,
+    string Reason,
+    int? WorkLogId = null);
+
+public record ReviewCorrectionRequest(bool Approve, string ReviewNote = "");
 
 public record CalculatePayrollRequest(
     int EmployeeId,

@@ -1,7 +1,8 @@
-using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PayrollApi.DTOs;
+using PayrollApi.Extensions;
+using PayrollApi.Models;
 using PayrollApi.Services;
 
 namespace PayrollApi.Controllers;
@@ -12,23 +13,21 @@ namespace PayrollApi.Controllers;
 public class EmployeesController(EmployeeService service) : ControllerBase
 {
     private bool CanViewDirectory =>
-        User.HasClaim("permission", "employees:manage") ||
-        User.HasClaim("permission", "payroll:calculate");
-
-    private int CurrentEmployeeId => int.Parse(User.FindFirstValue("employeeId") ?? "0");
+        User.HasAnyPermission(PermissionKeys.EmployeesManage, PermissionKeys.PayrollCalculate);
 
     [HttpGet]
     public IActionResult List()
     {
         if (CanViewDirectory) return Ok(service.List());
-        if (CurrentEmployeeId <= 0) return Ok(Array.Empty<object>());
-        return Ok(service.List().Where(e => e.Id == CurrentEmployeeId).ToList());
+        var employeeId = User.GetEmployeeId();
+        if (employeeId <= 0) return Ok(Array.Empty<object>());
+        return Ok(service.List().Where(e => e.Id == employeeId).ToList());
     }
 
     [HttpGet("{id:int}")]
     public IActionResult GetById(int id)
     {
-        if (!CanViewDirectory && id != CurrentEmployeeId) return Forbid();
+        if (!CanViewDirectory && id != User.GetEmployeeId()) return Forbid();
         try { return Ok(service.GetById(id)); }
         catch (KeyNotFoundException ex) { return NotFound(new { message = ex.Message }); }
     }
@@ -36,7 +35,7 @@ public class EmployeesController(EmployeeService service) : ControllerBase
     [HttpPost]
     public IActionResult Create([FromBody] EmployeeRequest req)
     {
-        if (!User.HasClaim("permission", "employees:manage")) return Forbid();
+        if (!User.HasPermission(PermissionKeys.EmployeesManage)) return Forbid();
         try
         {
             var created = service.Create(req);
@@ -50,7 +49,7 @@ public class EmployeesController(EmployeeService service) : ControllerBase
     [HttpPut("{id:int}")]
     public IActionResult Update(int id, [FromBody] EmployeeRequest req)
     {
-        if (!User.HasClaim("permission", "employees:manage")) return Forbid();
+        if (!User.HasPermission(PermissionKeys.EmployeesManage)) return Forbid();
         try { return Ok(service.Update(id, req)); }
         catch (KeyNotFoundException ex) { return NotFound(new { message = ex.Message }); }
         catch (ArgumentException ex) { return BadRequest(new { message = ex.Message }); }
@@ -60,7 +59,7 @@ public class EmployeesController(EmployeeService service) : ControllerBase
     [HttpDelete("{id:int}")]
     public IActionResult Delete(int id)
     {
-        if (!User.HasClaim("permission", "employees:manage")) return Forbid();
+        if (!User.HasPermission(PermissionKeys.EmployeesManage)) return Forbid();
         try { service.Delete(id); return NoContent(); }
         catch (KeyNotFoundException ex) { return NotFound(new { message = ex.Message }); }
     }

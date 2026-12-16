@@ -8,7 +8,12 @@ using PayrollApi.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
-var jwtSecret = Environment.GetEnvironmentVariable("JWT_SECRET") ?? "change_this_secret_in_production_32chars_min";
+const string DevJwtFallback = "change_this_secret_in_production_32chars_min";
+var jwtSecret = Environment.GetEnvironmentVariable("JWT_SECRET") ?? DevJwtFallback;
+if (jwtSecret == DevJwtFallback)
+{
+    Console.WriteLine("[Security] Warning: Using fallback JWT_SECRET. Set JWT_SECRET in production.");
+}
 if (jwtSecret.Length < 32)
 {
     jwtSecret = jwtSecret.PadRight(32, '_');
@@ -47,15 +52,18 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 
 // Dependency Injection (PostgreSQL Repositories & Services)
 builder.Services.AddScoped<RoleRepository>();
+builder.Services.AddScoped<WorkScheduleRepository>();
 builder.Services.AddScoped<UserRepository>();
 builder.Services.AddScoped<EmployeeRepository>();
 builder.Services.AddScoped<AttendanceRepository>();
+builder.Services.AddScoped<AttendanceCorrectionRepository>();
 builder.Services.AddScoped<PayrollRepository>();
 builder.Services.AddScoped<FinanceRepository>();
 builder.Services.AddScoped<DailyTaskRepository>();
 
 builder.Services.AddSingleton<TotpService>();
 builder.Services.AddScoped<RoleService>();
+builder.Services.AddScoped<WorkScheduleService>();
 builder.Services.AddScoped(sp => new AuthService(
     sp.GetRequiredService<UserRepository>(),
     sp.GetRequiredService<RoleRepository>(),
@@ -70,22 +78,7 @@ builder.Services.AddScoped<DailyTaskService>();
 
 var app = builder.Build();
 
-// Ensure PostgreSQL schema & initial seed data exist on startup
-for (var attempt = 1; attempt <= 5; attempt++)
-{
-    try
-    {
-        using var scope = app.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        DbSeeder.Initialize(db);
-        break;
-    }
-    catch (Exception ex) when (attempt < 5)
-    {
-        Console.WriteLine($"[DbSeeder] Waiting for PostgreSQL (attempt {attempt}/5): {ex.Message}");
-        Thread.Sleep(2000);
-    }
-}
+InitializeDatabase(app);
 
 app.UseCors();
 app.UseSwagger();
@@ -99,7 +92,7 @@ app.MapGet("/", () => Results.Ok(new
     service = "payroll-backend-aspnet8",
     status = "ok",
     swagger = "/swagger",
-    endpoints = new[] { "/health", "/api/auth", "/api/roles", "/api/employees", "/api/attendance", "/api/tasks", "/api/payroll", "/api/finance" }
+    endpoints = new[] { "/health", "/api/auth", "/api/roles", "/api/schedules", "/api/employees", "/api/attendance", "/api/tasks", "/api/payroll", "/api/finance" }
 }));
 
 app.MapGet("/health", (AppDbContext db) => Results.Ok(new
@@ -113,3 +106,23 @@ app.MapGet("/health", (AppDbContext db) => Results.Ok(new
 app.MapControllers();
 
 app.Run();
+
+static void InitializeDatabase(WebApplication app)
+{
+    const int maxAttempts = 5;
+    for (var attempt = 1; attempt <= maxAttempts; attempt++)
+    {
+        try
+        {
+            using var scope = app.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            DbSeeder.Initialize(db);
+            return;
+        }
+        catch (Exception ex) when (attempt < maxAttempts)
+        {
+            Console.WriteLine($"[DbSeeder] Waiting for PostgreSQL (attempt {attempt}/{maxAttempts}): {ex.Message}");
+            Thread.Sleep(2000);
+        }
+    }
+}

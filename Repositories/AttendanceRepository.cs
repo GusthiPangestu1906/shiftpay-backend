@@ -5,6 +5,9 @@ namespace PayrollApi.Repositories;
 
 public class AttendanceRepository(AppDbContext db)
 {
+    public WorkLog? FindById(int id) =>
+        db.WorkLogs.FirstOrDefault(l => l.Id == id);
+
     public WorkLog? FindOpenByEmployee(int employeeId) =>
         db.WorkLogs.FirstOrDefault(l => l.EmployeeId == employeeId && l.ClockOut == null);
 

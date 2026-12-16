@@ -15,7 +15,7 @@ public class AuthService(
     TotpService totpService,
     string jwtSecret)
 {
-    public object RegisterEmployeeAccount(RegisterRequest req)
+    public RegisterResult RegisterEmployeeAccount(RegisterRequest req)
     {
         var email = req.Email.Trim().ToLowerInvariant();
         if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(req.Password))
@@ -45,15 +45,13 @@ public class AuthService(
         employee.UserId = user.Id;
         employeeRepo.Update(employee);
 
-        return new
-        {
-            user = new { user.Id, user.EmployeeId, user.Name, user.Email, user.RoleId, user.Role, permissions = role.Permissions },
-            totpSecret = secret,
-            otpauthUri = totpService.BuildOtpAuthUri(email, secret)
-        };
+        return new RegisterResult(
+            ToUserSummary(user, role.Name, role.Permissions),
+            secret,
+            totpService.BuildOtpAuthUri(email, secret));
     }
 
-    public object VerifyTotpSetup(VerifyTotpSetupRequest req)
+    public LoginResult VerifyTotpSetup(VerifyTotpSetupRequest req)
     {
         var user = repo.FindByEmail(req.Email.Trim().ToLowerInvariant())
             ?? throw new KeyNotFoundException("User account not found.");
@@ -66,7 +64,7 @@ public class AuthService(
         return IssueAuthResponse(user);
     }
 
-    public object SetupTotpForLoggedInUser(int userId)
+    public TotpSetupResult SetupTotpForLoggedInUser(int userId)
     {
         var user = repo.FindById(userId) ?? throw new KeyNotFoundException("User not found.");
         if (string.IsNullOrEmpty(user.TotpSecret))
@@ -74,15 +72,14 @@ public class AuthService(
             user.TotpSecret = totpService.GenerateSecret();
             repo.Update(user);
         }
-        return new
-        {
-            totpSecret = user.TotpSecret,
-            otpauthUri = totpService.BuildOtpAuthUri(user.Email, user.TotpSecret),
-            isTotpEnabled = user.IsTotpEnabled
-        };
+
+        return new TotpSetupResult(
+            user.TotpSecret,
+            totpService.BuildOtpAuthUri(user.Email, user.TotpSecret),
+            user.IsTotpEnabled);
     }
 
-    public object Login(LoginRequest req)
+    public LoginResult Login(LoginRequest req)
     {
         var user = repo.FindByEmail(req.Email.Trim().ToLowerInvariant());
         if (user is null || !BCrypt.Net.BCrypt.Verify(req.Password, user.PasswordHash))
@@ -94,7 +91,7 @@ public class AuthService(
         {
             if (string.IsNullOrWhiteSpace(req.TotpCode))
             {
-                return new { requiresTotp = true, email = user.Email };
+                return new LoginResult(RequiresTotp: true, Email: user.Email);
             }
             if (string.IsNullOrEmpty(user.TotpSecret) || !totpService.VerifyCode(user.TotpSecret, req.TotpCode))
             {
@@ -105,9 +102,10 @@ public class AuthService(
         return IssueAuthResponse(user);
     }
 
-    private object IssueAuthResponse(User user)
+    private LoginResult IssueAuthResponse(User user)
     {
         var role = roleRepo.FindById(user.RoleId) ?? roleRepo.FindByName(user.Role);
+        var roleName = role?.Name ?? user.Role;
         var permissions = role?.Permissions ?? [];
 
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSecret));
@@ -121,7 +119,7 @@ public class AuthService(
             new("roleId", user.RoleId.ToString()),
             new("isTotpEnabled", user.IsTotpEnabled.ToString().ToLowerInvariant()),
             new(ClaimTypes.Email, user.Email),
-            new(ClaimTypes.Role, role?.Name ?? user.Role)
+            new(ClaimTypes.Role, roleName)
         };
         foreach (var perm in permissions)
         {
@@ -133,21 +131,12 @@ public class AuthService(
             expires: DateTime.UtcNow.AddHours(24),
             signingCredentials: creds);
 
-        return new
-        {
-            requiresTotp = false,
-            token = new JwtSecurityTokenHandler().WriteToken(token),
-            user = new
-            {
-                user.Id,
-                user.EmployeeId,
-                user.Name,
-                user.Email,
-                user.RoleId,
-                role = role?.Name ?? user.Role,
-                isTotpEnabled = user.IsTotpEnabled,
-                permissions
-            }
-        };
+        return new LoginResult(
+            RequiresTotp: false,
+            Token: new JwtSecurityTokenHandler().WriteToken(token),
+            User: ToUserSummary(user, roleName, permissions));
     }
+
+    private static UserSummaryDto ToUserSummary(User user, string roleName, List<string> permissions) =>
+        new(user.Id, user.EmployeeId, user.Name, user.Email, user.RoleId, roleName, user.IsTotpEnabled, permissions);
 }

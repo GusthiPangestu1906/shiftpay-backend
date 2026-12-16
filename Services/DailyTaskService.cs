@@ -4,6 +4,8 @@ using PayrollApi.Repositories;
 
 namespace PayrollApi.Services;
 
+public record TaskCreator(int UserId, string Name, string Role);
+
 public class DailyTaskService(DailyTaskRepository repo)
 {
     private static readonly HashSet<string> ValidStatuses = ["Todo", "In Progress", "Done"];
@@ -15,10 +17,10 @@ public class DailyTaskService(DailyTaskRepository repo)
         return repo.Query(employeeId, start, end);
     }
 
-    public DailyTask Create(int employeeId, CreateDailyTaskRequest req)
+    public DailyTask Create(int employeeId, TaskCreator creator, CreateDailyTaskRequest req)
     {
         if (employeeId <= 0)
-            throw new ArgumentException("No employee profile linked to your account.");
+            throw new ArgumentException("No employee profile linked to assign this task.");
         if (string.IsNullOrWhiteSpace(req.ProjectName) || string.IsNullOrWhiteSpace(req.Title))
             throw new ArgumentException("Project name and task title are required.");
 
@@ -32,14 +34,17 @@ public class DailyTaskService(DailyTaskRepository repo)
             Date = string.IsNullOrWhiteSpace(req.Date) ? DateTime.UtcNow.ToString("yyyy-MM-dd") : req.Date.Trim(),
             ProjectName = req.ProjectName.Trim(),
             Title = req.Title.Trim(),
-            Status = status
+            Status = status,
+            CreatedByUserId = creator.UserId,
+            CreatedByName = creator.Name,
+            CreatedByRole = creator.Role
         });
     }
 
-    public List<DailyTask> CreateBulk(int employeeId, CreateBulkDailyTasksRequest req)
+    public List<DailyTask> CreateBulk(int employeeId, TaskCreator creator, CreateBulkDailyTasksRequest req)
     {
         if (employeeId <= 0)
-            throw new ArgumentException("No employee profile linked to your account.");
+            throw new ArgumentException("No employee profile linked to assign this task.");
         if (string.IsNullOrWhiteSpace(req.ProjectName))
             throw new ArgumentException("Project name is required.");
 
@@ -60,22 +65,30 @@ public class DailyTaskService(DailyTaskRepository repo)
             Date = date,
             ProjectName = project,
             Title = title,
-            Status = "Todo"
+            Status = "Todo",
+            CreatedByUserId = creator.UserId,
+            CreatedByName = creator.Name,
+            CreatedByRole = creator.Role
         }).ToList();
 
         return repo.CreateRange(tasks);
     }
 
-    public DailyTask Update(int id, int? scopedEmployeeId, UpdateDailyTaskRequest req)
+    public DailyTask Update(int id, int currentEmployeeId, int currentUserId, UpdateDailyTaskRequest req)
     {
         var task = repo.FindById(id) ?? throw new KeyNotFoundException("Task not found.");
-        if (scopedEmployeeId is not null && task.EmployeeId != scopedEmployeeId.Value)
-            throw new UnauthorizedAccessException("You can only modify your own tasks.");
+        if (currentEmployeeId <= 0 || task.EmployeeId != currentEmployeeId)
+            throw new UnauthorizedAccessException("Only the assigned employee can update their backlog.");
 
-        if (!string.IsNullOrWhiteSpace(req.ProjectName))
-            task.ProjectName = req.ProjectName.Trim();
-        if (!string.IsNullOrWhiteSpace(req.Title))
-            task.Title = req.Title.Trim();
+        var isSelfCreated = task.CreatedByUserId == 0 || task.CreatedByUserId == currentUserId;
+        if (isSelfCreated)
+        {
+            if (!string.IsNullOrWhiteSpace(req.ProjectName))
+                task.ProjectName = req.ProjectName.Trim();
+            if (!string.IsNullOrWhiteSpace(req.Title))
+                task.Title = req.Title.Trim();
+        }
+
         if (!string.IsNullOrWhiteSpace(req.Status))
         {
             var status = req.Status.Trim();
@@ -87,11 +100,14 @@ public class DailyTaskService(DailyTaskRepository repo)
         return repo.Update(task);
     }
 
-    public void Delete(int id, int? scopedEmployeeId)
+    public void Delete(int id, int currentEmployeeId, int currentUserId)
     {
         var task = repo.FindById(id) ?? throw new KeyNotFoundException("Task not found.");
-        if (scopedEmployeeId is not null && task.EmployeeId != scopedEmployeeId.Value)
-            throw new UnauthorizedAccessException("You can only delete your own tasks.");
+        if (currentEmployeeId <= 0 || task.EmployeeId != currentEmployeeId)
+            throw new UnauthorizedAccessException("Only the assigned employee can delete their own backlog.");
+
+        if (task.CreatedByUserId > 0 && task.CreatedByUserId != currentUserId)
+            throw new UnauthorizedAccessException("Assigned backlog tasks cannot be deleted.");
 
         repo.Remove(id);
     }

@@ -15,10 +15,15 @@ public class DailyTasksController(DailyTaskService service) : ControllerBase
         User.HasClaim("permission", "employees:manage") ||
         User.HasClaim("permission", "payroll:calculate");
 
-    private bool CanEditOwn =>
+    private bool CanCreate =>
         User.HasClaim("permission", "attendance:manage") || CanManageAll;
 
     private int CurrentEmployeeId => int.Parse(User.FindFirstValue("employeeId") ?? "0");
+    private int CurrentUserId => int.Parse(User.FindFirstValue("id") ?? "0");
+    private string CurrentUserName => User.FindFirstValue("name") ?? "Unknown";
+    private string CurrentUserRole => User.FindFirstValue(ClaimTypes.Role) ?? "Staff";
+
+    private TaskCreator Creator => new(CurrentUserId, CurrentUserName, CurrentUserRole);
 
     [HttpGet]
     public IActionResult List(
@@ -34,27 +39,25 @@ public class DailyTasksController(DailyTaskService service) : ControllerBase
     [HttpPost]
     public IActionResult Create([FromBody] CreateDailyTaskRequest req)
     {
-        if (!CanEditOwn) return Forbid();
+        if (!CanCreate) return Forbid();
         var targetId = CanManageAll && req.EmployeeId > 0 ? req.EmployeeId : CurrentEmployeeId;
-        try { return Created("", service.Create(targetId, req)); }
+        try { return Created("", service.Create(targetId, Creator, req)); }
         catch (ArgumentException ex) { return BadRequest(new { message = ex.Message }); }
     }
 
     [HttpPost("bulk")]
     public IActionResult CreateBulk([FromBody] CreateBulkDailyTasksRequest req)
     {
-        if (!CanEditOwn) return Forbid();
+        if (!CanCreate) return Forbid();
         var targetId = CanManageAll && req.EmployeeId > 0 ? req.EmployeeId : CurrentEmployeeId;
-        try { return Created("", service.CreateBulk(targetId, req)); }
+        try { return Created("", service.CreateBulk(targetId, Creator, req)); }
         catch (ArgumentException ex) { return BadRequest(new { message = ex.Message }); }
     }
 
     [HttpPatch("{id:int}")]
     public IActionResult Update(int id, [FromBody] UpdateDailyTaskRequest req)
     {
-        if (!CanEditOwn) return Forbid();
-        int? scopedId = CanManageAll ? null : CurrentEmployeeId;
-        try { return Ok(service.Update(id, scopedId, req)); }
+        try { return Ok(service.Update(id, CurrentEmployeeId, CurrentUserId, req)); }
         catch (KeyNotFoundException ex) { return NotFound(new { message = ex.Message }); }
         catch (UnauthorizedAccessException) { return Forbid(); }
         catch (ArgumentException ex) { return BadRequest(new { message = ex.Message }); }
@@ -63,9 +66,7 @@ public class DailyTasksController(DailyTaskService service) : ControllerBase
     [HttpDelete("{id:int}")]
     public IActionResult Delete(int id)
     {
-        if (!CanEditOwn) return Forbid();
-        int? scopedId = CanManageAll ? null : CurrentEmployeeId;
-        try { service.Delete(id, scopedId); return NoContent(); }
+        try { service.Delete(id, CurrentEmployeeId, CurrentUserId); return NoContent(); }
         catch (KeyNotFoundException ex) { return NotFound(new { message = ex.Message }); }
         catch (UnauthorizedAccessException) { return Forbid(); }
     }
